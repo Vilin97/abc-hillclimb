@@ -1,0 +1,9 @@
+{
+  "kind": "upper",
+  "environment": "openai-effective-abc",
+  "bound": {
+    "height": 4,
+    "seed": "9980"
+  },
+  "proof_sha256": "73bd8f437b9e81a6be2566a2b5af6232fd9b417633647c5ccac10f2970a33ed1"
+}
