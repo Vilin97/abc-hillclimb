@@ -44,6 +44,9 @@ jobs:
           if [ "$environment" = openai-effective-abc ]; then
             bash scripts/setup-lean.sh "$RUNNER_TEMP/judge" comparator-only
             bash scripts/setup-oai.sh "$RUNNER_TEMP/judge"
+          elif [ "$environment" = project11-export ]; then
+            bash scripts/setup-lean.sh "$RUNNER_TEMP/judge" comparator-only
+            bash scripts/setup-project11.sh "$RUNNER_TEMP/judge"
           else
             bash scripts/setup-lean.sh "$RUNNER_TEMP/judge"
           fi
@@ -57,15 +60,23 @@ jobs:
           work="$RUNNER_TEMP/judge"
           bound="$(python3 -c 'import json,os; print(json.dumps(json.loads(os.environ["CANDIDATE"])["value"]))')"
           compare_timeout=240
-          if python3 -c 'import json,os,sys; sys.exit(json.loads(os.environ["CANDIDATE"])["environment"] != "openai-effective-abc")'; then
-            compare_timeout=900
-          fi
+          proof="$RUNNER_TEMP/Submission.lean"
+          extra=()
+          environment="$(python3 -c 'import json,os; print(json.loads(os.environ["CANDIDATE"])["environment"])')"
+          case "$environment" in
+            openai-effective-abc) compare_timeout=900 ;;
+            project11-export)
+              compare_timeout=900
+              proof="$RUNNER_TEMP/proof.ndjson"
+              extra=(--project11 "$work/project11")
+              ;;
+          esac
           status=0
           python3 scripts/verify_lean.py --runtime docker \
             --lean "$(cat "$work/lean-prefix")/bin/lean" \
             --lean-path "$(cat "$work/lean-path")" \
             --comparator "$work/con-leche/.lake/build/bin/con-leche" \
-            --bound "$bound" --compare-timeout "$compare_timeout" "$RUNNER_TEMP/Submission.lean" || status=$?
+            --bound "$bound" --compare-timeout "$compare_timeout" "${extra[@]}" "$proof" || status=$?
           case "$status" in
             0) echo "verdict=passed" >> "$GITHUB_OUTPUT" ;;
             31) echo "verdict=rejected" >> "$GITHUB_OUTPUT" ;;

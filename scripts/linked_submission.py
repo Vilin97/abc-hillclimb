@@ -75,14 +75,15 @@ class Snapshot:
             raise BadLink("submission.json must contain one JSON object.")
         return data, hashlib.sha256(raw).hexdigest()
 
-    def proof(self, digest):
-        raw = self.raw("Submission.lean", 950_000)
+    def proof(self, digest, *, export=False):
+        name = "proof.ndjson" if export else "Submission.lean"
+        raw = self.raw(name, 950_000)
         if hashlib.sha256(raw).hexdigest() != digest:
-            raise BadLink("Submission.lean does not match proof_sha256 in submission.json.")
+            raise BadLink(f"{name} does not match proof_sha256 in submission.json.")
         try:
             return raw.decode("utf-8")
         except UnicodeError as error:
-            raise BadLink("Submission.lean must use UTF-8.") from error
+            raise BadLink(f"{name} must use UTF-8.") from error
 
 
 def issue_snapshot(body):

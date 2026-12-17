@@ -159,13 +159,15 @@ def parse_issue(issue, repository):
             else:
                 number(value)
             environment = payload.get("environment", "mathlib")
-            need(environment in ("mathlib", "openai-effective-abc"),
-                 "Use the mathlib or openai-effective-abc proof environment.")
+            need(environment in ("mathlib", "openai-effective-abc", "project11-export"),
+                 "Use the mathlib, openai-effective-abc or project11-export proof environment.")
+            need(environment != "project11-export" or snapshot is not None,
+                 "Project 11 requires a commit-pinned manifest and proof.ndjson.")
             candidate = entry | {"side": side, "value": value, "environment": environment}
             if snapshot is not None:
                 digest = payload.get("proof_sha256")
                 need(isinstance(digest, str) and re.fullmatch("[0-9a-f]{64}", digest),
-                     "Include the lowercase SHA256 of Submission.lean in the manifest.")
+                     "Include the lowercase SHA256 of the proof file in the manifest.")
                 return candidate | {"proof_sha256": digest}, None
             if "source" in payload:
                 ref = payload["source"]
@@ -242,7 +244,8 @@ def prepare(repository, n):
     if decision == "accepted" and "proof_sha256" in candidate:
         try:
             snapshot = Snapshot.from_url(candidate["submission_url"])
-            proof = snapshot.proof(candidate["proof_sha256"])
+            proof = snapshot.proof(candidate["proof_sha256"],
+                                   export=candidate["environment"] == "project11-export")
         except BadLink as error:
             candidate["rejection"] = str(error)
     if decision == "accepted" and "source" in candidate:
@@ -252,7 +255,8 @@ def prepare(repository, n):
             candidate["rejection"] = str(error)
     if proof is not None:
         # This path belongs to the runner. Neither its name nor its directory comes from the issue.
-        Path(os.environ["RUNNER_TEMP"], "Submission.lean").write_text(proof)
+        name = "proof.ndjson" if candidate["environment"] == "project11-export" else "Submission.lean"
+        Path(os.environ["RUNNER_TEMP"], name).write_bytes(proof.encode("utf-8"))
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:
         f.write("candidate=" + json.dumps(candidate, ensure_ascii=True, separators=(",", ":")) + "\n")
         f.write(f"needs_lean={str(proof is not None).lower()}\n")
